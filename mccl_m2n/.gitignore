@@ -1,0 +1,7 @@
+# Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+.m2n-local/
+build/
+tests/cuda/bin/
+tests/mccl/bin/

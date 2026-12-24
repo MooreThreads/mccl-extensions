@@ -1,0 +1,18 @@
+Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+MCCL M2N
+
+Derived from NCCL M2N.
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+MCCL/MUSA additions and modifications:
+
+The original NVIDIA copyright and license notices remain in the derived files.
+Moore Threads modifications and newly added files are identified separately.
+The project license is Apache-2.0; see LICENSE.txt.
+
+The bundled JSON for Modern C++ component retains its MIT license and original
+copyright notices; see ThirdPartyNotices.txt and third_party/nlohmann/LICENSE.MIT.
+MCCL, MUSA, MPI and system GoogleTest are external dependencies, not bundled
+by the native MCCL M2N installer.

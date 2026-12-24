@@ -1,0 +1,15 @@
+/* Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+MCCL_M2N_0 {
+  global:
+    mcclM2nInit;
+    mcclM2nFinalize;
+    mcclM2nGetLastError;
+    mcclM2nGroupStart;
+    mcclM2nGroupEnd;
+    mcclM2nGroupAbort;
+    mcclReshard;
+    mcclReshardWithWindow;
+  local: *;
+};

@@ -1,0 +1,19 @@
+Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+MCCL EP
+
+Derived from NCCL EP and portions of DeepSeek DeepEP.
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+Copyright (c) 2025 DeepSeek.
+
+MCCL/MUSA additions and modifications:
+
+Original author, copyright, SPDX and license notices remain in the source files.
+Moore Threads modifications are identified separately. Apache-2.0 applies to
+NCCL EP-derived and Moore Threads code; DeepEP-derived portions retain MIT.
+See LICENSE.txt and ThirdPartyNotices.txt for complete terms.
+
+This component was extracted from the MCCL source tree into mccl-extensions.
+MCCL core and the MUSA toolkit/runtime are external dependencies; their code,
+binaries and headers are not bundled in the native EP package or Python wheel.

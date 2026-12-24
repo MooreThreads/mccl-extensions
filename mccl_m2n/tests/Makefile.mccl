@@ -1,0 +1,177 @@
+# Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# MCCL/MUSA build for the upstream NVIDIA M2N test sources.
+# The test cases and launchers remain unchanged; this file replaces the
+# CUDA/NCCL repository-level Make infrastructure that is not shipped in contrib.
+
+.DEFAULT_GOAL := all
+
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
+MUSA_HOME ?= /usr/local/musa
+MCCL_HOME ?= /opt/mccl
+MCC ?= $(MUSA_HOME)/bin/mcc
+CXX ?= g++
+MCC_GENCODE ?= --cuda-gpu-arch=mp_31
+MCCL_LIBDIR ?= $(firstword $(wildcard $(MCCL_HOME)/lib $(MCCL_HOME)/lib64))
+
+BIN_DIR := $(ROOT)/tests/mccl/bin
+BUILD_DIR := $(ROOT)/build/mccl-tests
+OBJ_DIR := $(BUILD_DIR)/obj
+TEST_PLUGIN_BUILD := $(BUILD_DIR)/plugin
+TEST_PLUGIN := $(BIN_DIR)/libmccl_m2n_testing.so
+SWEEP_RUNNER := $(BIN_DIR)/basic_api_test_sweep
+SWEEP_OUTPUT_DIR ?= $(BUILD_DIR)/basic_api_small_world_sweep
+SMALL_WORLD_MATRIX ?= 2,4
+SWEEP_CASE_TIMEOUT ?= 30
+
+TEST_COMPAT := $(ROOT)/tests/mccl/nv_test_compat.h
+TEST_HOST_BACKEND := $(ROOT)/tests/mccl/nv_test_host_backend.h
+COMMON_FLAGS := -std=c++17 -O2 -pthread \
+	-DMCCL_M2N_BACKEND_MCCL=1 -DNCCL_OS_LINUX=1 -DMCCL_M2N_TESTING=1 \
+	-I$(ROOT)/compat/mccl/include -I$(ROOT)/src -I$(ROOT)/third_party -I$(ROOT)/tests \
+	-I$(MCCL_HOME)/include -I$(MCCL_HOME)/include/mccl_device \
+	-I$(MUSA_HOME)/include -I$(MUSA_HOME)/include/cccl -include $(TEST_COMPAT)
+LINK_FLAGS := -L$(BIN_DIR) -Wl,--no-as-needed -lmccl_m2n_testing \
+	-L$(MCCL_LIBDIR) -lmccl -L$(MUSA_HOME)/lib -lmusart \
+	-Wl,-rpath,'$$ORIGIN' -Wl,-rpath,$(MCCL_LIBDIR) -Wl,-rpath,$(MUSA_HOME)/lib -ldl -pthread
+
+# Prefer distro static GoogleTest; fall back to the usual source-package paths.
+GTEST_LIBRARY ?= $(firstword $(wildcard /usr/lib/x86_64-linux-gnu/libgtest.a \
+	/usr/lib64/libgtest.a /usr/local/lib/libgtest.a))
+GTEST_SOURCE_ROOT ?= $(firstword $(wildcard /usr/src/googletest/googletest /usr/src/gtest))
+ifneq ($(strip $(GTEST_LIBRARY)),)
+GTEST_INCLUDE := /usr/include
+GTEST_INPUT := $(GTEST_LIBRARY)
+else
+GTEST_INCLUDE := $(GTEST_SOURCE_ROOT)/include
+GTEST_OBJECT := $(OBJ_DIR)/gtest-all.o
+GTEST_INPUT := $(GTEST_OBJECT)
+endif
+ifneq ($(GTEST_INCLUDE),/usr/include)
+COMMON_FLAGS += -isystem $(GTEST_INCLUDE)
+endif
+HOST_FLAGS := $(COMMON_FLAGS) -include $(TEST_HOST_BACKEND)
+DEVICE_FLAGS := $(COMMON_FLAGS) -include $(ROOT)/compat/mccl/include/nccl_m2n_backend.h \
+	-mtgpu $(MCC_GENCODE)
+
+LOCAL_OBJECTS := $(OBJ_DIR)/basic_api_test_local.o $(OBJ_DIR)/pack_staging_pool_test.o \
+	$(OBJ_DIR)/test_helpers.o
+MPI_OBJECTS := $(OBJ_DIR)/basic_api_test_mpi.o $(OBJ_DIR)/pipe_graph_path_test.o \
+	$(OBJ_DIR)/test_helpers.o
+TEST_OBJECTS := $(sort $(LOCAL_OBJECTS) $(MPI_OBJECTS) $(GTEST_OBJECT))
+TEST_DEPS := $(TEST_OBJECTS:.o=.d)
+
+MPI_CXX ?= mpicxx
+MPI_COMPILE_FLAGS := $(shell $(MPI_CXX) --showme:compile 2>/dev/null)
+MPI_LINK_FLAGS := $(shell $(MPI_CXX) --showme:link 2>/dev/null)
+
+DEPFLAGS = -MMD -MP -MF $(@:.o=.d) -MT $@
+BUILD_RULES_HASH := $(shell sha256sum $(lastword $(MAKEFILE_LIST)) | cut -d' ' -f1)
+COMPILE_CONFIG_HASH := $(shell printf '%s\n' \
+	'$(MCC)' '$(CXX)' '$(HOST_FLAGS)' '$(DEVICE_FLAGS)' '$(MPI_CXX)' \
+	'$(MPI_COMPILE_FLAGS)' '$(GTEST_INCLUDE)' '$(GTEST_INPUT)' '$(MCCL_HOME)' '$(MUSA_HOME)' \
+	'$(BUILD_RULES_HASH)' \
+	| sha256sum | cut -d' ' -f1)
+LINK_CONFIG_HASH := $(shell printf '%s\n' \
+	'$(MCC)' '$(MCC_GENCODE)' '$(LINK_FLAGS)' '$(MPI_LINK_FLAGS)' '$(GTEST_INPUT)' \
+	'$(BUILD_RULES_HASH)' \
+	| sha256sum | cut -d' ' -f1)
+PLUGIN_CONFIG_HASH := $(shell printf '%s\n' \
+	'$(MCC)' '$(MCC_GENCODE)' '$(MCCL_HOME)' '$(MUSA_HOME)' '$(BUILD_RULES_HASH)' \
+	| sha256sum | cut -d' ' -f1)
+COMPILE_CONFIG_STAMP := $(BUILD_DIR)/.config/compile-$(COMPILE_CONFIG_HASH)
+LINK_CONFIG_STAMP := $(BUILD_DIR)/.config/link-$(LINK_CONFIG_HASH)
+PLUGIN_CONFIG_STAMP := $(BUILD_DIR)/.config/plugin-$(PLUGIN_CONFIG_HASH)
+M2N_PLUGIN_INPUTS := $(wildcard $(ROOT)/src/* \
+	$(ROOT)/compat/mccl/include/* $(ROOT)/compat/mccl/include/generated/*)
+
+$(COMPILE_CONFIG_STAMP):
+	@mkdir -p $(@D)
+	@rm -f $(@D)/compile-*
+	@touch $@
+
+$(LINK_CONFIG_STAMP):
+	@mkdir -p $(@D)
+	@rm -f $(@D)/link-*
+	@touch $@
+
+$(PLUGIN_CONFIG_STAMP):
+	@mkdir -p $(@D)
+	@rm -f $(@D)/plugin-*
+	@touch $@
+
+.PHONY: all local mpi sweep-small-worlds preflight mpi-preflight clean
+
+all: local mpi
+local: $(BIN_DIR)/basic_api_test_local $(SWEEP_RUNNER)
+mpi: $(BIN_DIR)/basic_api_test_mpi
+
+sweep-small-worlds: local
+	$(SWEEP_RUNNER) --binary $(BIN_DIR)/basic_api_test_local \
+		--output-dir $(SWEEP_OUTPUT_DIR) --case-timeout $(SWEEP_CASE_TIMEOUT) \
+		--rank-matrix $(SMALL_WORLD_MATRIX)
+
+preflight:
+	@test -x "$(MCC)" || { echo "missing MUSA compiler: $(MCC)" >&2; exit 2; }
+	@test -f "$(MCCL_HOME)/include/mccl.h" || { echo "missing MCCL headers" >&2; exit 2; }
+	@test -n "$(MCCL_LIBDIR)" || { echo "MCCL_HOME has no lib/ or lib64/" >&2; exit 2; }
+	@test -f "$(GTEST_INCLUDE)/gtest/gtest.h" || { \
+		echo "GoogleTest headers unavailable; install libgtest-dev or set GTEST_SOURCE_ROOT" >&2; exit 2; }
+	@test -n "$(GTEST_INPUT)" || { echo "GoogleTest library/source unavailable" >&2; exit 2; }
+
+mpi-preflight: preflight
+	@command -v $(MPI_CXX) >/dev/null || { echo "MPI compiler wrapper unavailable: $(MPI_CXX)" >&2; exit 2; }
+	@test -n "$(MPI_COMPILE_FLAGS)" || { echo "cannot query MPI compile flags" >&2; exit 2; }
+
+$(TEST_PLUGIN): $(M2N_PLUGIN_INPUTS) $(PLUGIN_CONFIG_STAMP) | preflight
+	$(MAKE) -f $(ROOT)/compat/mccl/Makefile all MCCL_HOME=$(MCCL_HOME) MUSA_HOME=$(MUSA_HOME) \
+		MCC=$(MCC) MCC_GENCODE='$(MCC_GENCODE)' BUILDDIR=$(TEST_PLUGIN_BUILD) \
+		MCCL_EXTRA_CXXFLAGS=-DMCCL_M2N_TESTING=1 M2N_SONAME=libmccl_m2n_testing.so M2N_EXPORT_MAP=
+	@mkdir -p $(@D)
+	cp $(TEST_PLUGIN_BUILD)/libmccl_m2n.so $@
+
+ifeq ($(strip $(GTEST_LIBRARY)),)
+$(GTEST_OBJECT): $(GTEST_SOURCE_ROOT)/src/gtest-all.cc $(COMPILE_CONFIG_STAMP) | preflight
+	@mkdir -p $(@D)
+	$(CXX) -std=c++17 -O2 -pthread -I$(GTEST_SOURCE_ROOT) -isystem $(GTEST_INCLUDE) \
+		$(DEPFLAGS) -c $< -o $@
+endif
+
+$(OBJ_DIR)/basic_api_test_local.o: basic_api_test_local.cc $(COMPILE_CONFIG_STAMP) | preflight
+	@mkdir -p $(@D)
+	$(MCC) $(HOST_FLAGS) $(DEPFLAGS) -x c++ -c $< -o $@
+
+$(OBJ_DIR)/pack_staging_pool_test.o: pack_staging_pool_test.cc $(COMPILE_CONFIG_STAMP) | preflight
+	@mkdir -p $(@D)
+	$(MCC) $(HOST_FLAGS) $(DEPFLAGS) -x c++ -c $< -o $@
+
+$(OBJ_DIR)/basic_api_test_mpi.o: basic_api_test_mpi.cc $(COMPILE_CONFIG_STAMP) | mpi-preflight
+	@mkdir -p $(@D)
+	$(MCC) $(HOST_FLAGS) $(MPI_COMPILE_FLAGS) $(DEPFLAGS) -x c++ -c $< -o $@
+
+$(OBJ_DIR)/pipe_graph_path_test.o: pipe_graph_path_test.cc $(COMPILE_CONFIG_STAMP) | mpi-preflight
+	@mkdir -p $(@D)
+	$(MCC) $(HOST_FLAGS) $(MPI_COMPILE_FLAGS) $(DEPFLAGS) -x c++ -c $< -o $@
+
+$(OBJ_DIR)/test_helpers.o: test_helpers.cu $(COMPILE_CONFIG_STAMP) | preflight
+	@mkdir -p $(@D)
+	$(MCC) $(DEVICE_FLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(BIN_DIR)/basic_api_test_local: $(LOCAL_OBJECTS) $(GTEST_INPUT) $(TEST_PLUGIN) $(LINK_CONFIG_STAMP)
+	@mkdir -p $(@D)
+	$(MCC) -mtgpu $(MCC_GENCODE) -o $@ $(LOCAL_OBJECTS) $(GTEST_INPUT) $(LINK_FLAGS)
+
+$(SWEEP_RUNNER): mccl/basic_api_test_sweep.py
+	@mkdir -p $(@D)
+	install -m 0755 $< $@
+
+$(BIN_DIR)/basic_api_test_mpi: $(MPI_OBJECTS) $(GTEST_INPUT) $(TEST_PLUGIN) $(LINK_CONFIG_STAMP) | mpi-preflight
+	@mkdir -p $(@D)
+	$(MCC) -mtgpu $(MCC_GENCODE) -o $@ $(MPI_OBJECTS) $(GTEST_INPUT) $(LINK_FLAGS) $(MPI_LINK_FLAGS)
+
+-include $(TEST_DEPS)
+
+clean:
+	rm -rf $(BUILD_DIR)
+	rm -f $(BIN_DIR)/basic_api_test_local $(BIN_DIR)/basic_api_test_mpi $(TEST_PLUGIN) $(SWEEP_RUNNER)

@@ -1,0 +1,66 @@
+[project]
+name = "mccl_ep"
+dynamic = ["version"]
+requires-python = ">=3.8"
+description = "MCCL EP: Low-level Python bindings (ctypes) for MCCL EP C API"
+readme = "README.md"
+license = "Apache-2.0 AND MIT"
+license-files = ["LICENSE.txt", "NOTICE", "ThirdPartyNotices.txt"]
+authors = [
+    { name = "Moore Threads Technology Co., Ltd." }
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/MooreThreads/mccl-extensions"
+Repository = "https://github.com/MooreThreads/mccl-extensions"
+Issues = "https://github.com/MooreThreads/mccl-extensions/issues"
+
+[project.optional-dependencies]
+torch = [
+    "torch>=2.0.0",
+]
+
+
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.package-data]
+mccl_ep = ["lib/libmccl_ep.so", "lib/manifest.json"]
+
+[tool.setuptools.packages.find]
+include = ["mccl_ep*"]
+namespaces = false
+
+[tool.setuptools.dynamic]
+version = { attr = "mccl_ep._version.__version__" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.pyright]
+include = ["mccl_ep"]
+exclude = ["build", "dist", "*.egg-info"]
+pythonVersion = "3.8"
+typeCheckingMode = "basic"

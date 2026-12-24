@@ -1,0 +1,14 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+mccl_root=@MCCL_ROOT@
+musa_home=@MUSA_HOME@
+mccl_libdir=${mccl_root}/@MCCL_LIB_SUBDIR@
+musa_libdir=${musa_home}/@MUSA_LIB_SUBDIR@
+
+Name: mccl-ep
+Description: MUSA expert parallelism extension for MCCL
+Version: @MCCL_EP_VERSION@
+Libs: -L${libdir} -lmccl_ep -L${mccl_libdir} -lmccl -L${musa_libdir} -lmusart -lmusa
+Libs.private: -latomic -lpthread
+Cflags: -I${includedir} -I${mccl_root}/include -I${musa_home}/include

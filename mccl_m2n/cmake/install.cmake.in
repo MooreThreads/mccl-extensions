@@ -1,0 +1,17 @@
+# Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+set(package_dir "@MCCL_M2N_BUILDDIR@/pkg/mccl-m2n-@PROJECT_VERSION@")
+execute_process(COMMAND "@Python3_EXECUTABLE@" "@CMAKE_CURRENT_SOURCE_DIR@/../scripts/package_m2n.py"
+  --build-dir "@MCCL_M2N_BUILDDIR@" --stage-dir "${package_dir}"
+  RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+  message(FATAL_ERROR "MCCL M2N packaging failed: ${status}; build the library first")
+endif()
+execute_process(COMMAND "${package_dir}/install.sh" --install
+  --prefix "${CMAKE_INSTALL_PREFIX}"
+  --mccl-prefix "@MCCL_HOME@" --musa-prefix "@MUSA_HOME@"
+  RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+  message(FATAL_ERROR "MCCL M2N binary installation failed: ${status}")
+endif()

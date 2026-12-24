@@ -1,0 +1,52 @@
+# Copyright (c) 2026-2026, Moore Threads Technology Co., Ltd. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# MCCL/MUSA build entry point for the M2N extension.
+#
+# Builds against an external MCCL package and MUSA toolkit.
+
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+MUSA_HOME ?= /usr/local/musa
+MCCL_HOME ?= /usr/local/musa
+PREFIX ?= /usr/local/musa
+BUILDDIR ?= $(ROOT)/build/mccl
+PYTHON ?= python3
+M2N_VERSION := $(shell $(PYTHON) -c 'import re; t=open("$(ROOT)/src/mccl_m2n.h").read(); print(".".join(re.search(r"^\#define MCCL_M2N_"+p+r" ([0-9]+)$$",t,re.M).group(1) for p in ("MAJOR","MINOR","PATCH")))')
+PACKAGE_DIR ?= $(BUILDDIR)/pkg/mccl-m2n-$(M2N_VERSION)
+PACKAGE_OUTPUT_DIR ?= $(BUILDDIR)/pkg
+BUILD_ARGS = MCCL_HOME="$(MCCL_HOME)" MUSA_HOME="$(MUSA_HOME)" BUILDDIR="$(BUILDDIR)"
+.DEFAULT_GOAL := all
+.PHONY: all lib tests runtime-smoke bench stage package install uninstall verify-install clean
+
+lib: all
+
+all:
+	$(MAKE) -C $(ROOT) -f compat/mccl/Makefile all $(BUILD_ARGS)
+
+tests: all
+	$(MAKE) -C $(ROOT) -f compat/mccl/Makefile tests $(BUILD_ARGS)
+
+bench: all
+	$(MAKE) -C $(ROOT)/benchmarks all $(BUILD_ARGS)
+
+runtime-smoke: all
+	$(MAKE) -C $(ROOT) -f compat/mccl/Makefile runtime-smoke $(BUILD_ARGS)
+
+stage: all
+	$(PYTHON) $(ROOT)/../scripts/package_m2n.py --build-dir "$(BUILDDIR)" --stage-dir "$(PACKAGE_DIR)"
+
+package: all
+	$(PYTHON) $(ROOT)/../scripts/package_m2n.py --build-dir "$(BUILDDIR)" --output-dir "$(PACKAGE_OUTPUT_DIR)"
+
+install: stage
+	"$(PACKAGE_DIR)/install.sh" --install --prefix "$(PREFIX)" \
+		--mccl-prefix "$(MCCL_HOME)" --musa-prefix "$(MUSA_HOME)"
+
+uninstall:
+	$(ROOT)/install.sh --uninstall --prefix "$(PREFIX)"
+
+verify-install:
+	$(ROOT)/install.sh --verify --prefix "$(PREFIX)"
+
+clean:
+	$(MAKE) -C $(ROOT) -f compat/mccl/Makefile clean $(BUILD_ARGS)

@@ -1,0 +1,14 @@
+# This file has been modified by Moore Threads Technology Co., Ltd.
+# Modifications for MCCL Extensions are Copyright (c) 2026-2026 Moore Threads Technology Co., Ltd.
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+logs/
+*.mcu-rep
+
+
+# Local MPI host configuration; keep deployment-specific hostfiles out of Git.
+*.local.hostfile

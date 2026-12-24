@@ -1,0 +1,5 @@
+MCCL Extensions contains Moore Threads MUSA ports of NCCL EP and NCCL M2N.
+MCCL EP also includes portions derived from DeepSeek DeepEP.
+Original copyright, SPDX and license notices are retained in derived sources.
+Moore Threads modifications retain their associated copyright notices.
+See LICENSE.txt and THIRD_PARTY_NOTICES.md for distributed components.
